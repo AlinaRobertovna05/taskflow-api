@@ -136,35 +136,17 @@ LOG_LEVEL=DEBUG LOG_FORMAT=json docker compose up
 ## CI
 
 `.github/workflows/ci.yml` запускается на push и pull request в `main` и `develop`
-и состоит из трёх независимых задач:
+и состоит из трёх задач:
 
-1. `style` — `ruff format --check` и `ruff check`;
-2. `analysis` — статический анализ типов `mypy`;
-3. `tests` — `pytest` на PostgreSQL 16 с порогом покрытия 100%.
+1. `style` — `ruff format --check`;
+2. `analysis` — `ruff check` и статический анализ типов `mypy`;
+3. `tests` — запускается после первых двух: миграции Alembic, `pytest` на PostgreSQL 16
+   с порогом покрытия 100% и сборка Docker-образа.
+
+При push в `main` образ дополнительно публикуется в GitHub Container Registry
+(`ghcr.io/<владелец>/taskflow-api:<sha коммита>`). В pull request образ только собирается.
 
 Те же проверки локально: `ruff format --check . && ruff check . && mypy && pytest`.
-
-## Тесты
-
-```bash
-pip install -r requirements-dev.txt
-docker compose -f docker-compose.test.yml up -d
-pytest
-```
-
-Тестам нужен PostgreSQL: адрес берётся из `TEST_DATABASE_URL`, по умолчанию это
-`postgresql+psycopg://taskflow:taskflow@localhost:5433/taskflow_test` (его поднимает
-`docker-compose.test.yml`). Базу и схему тесты создают сами, схема накатывается миграциями.
-`pytest` падает, если покрытие `app/` и `alembic/` ниже 100%.
-
-| Папка | Что проверяет |
-|---|---|
-| `tests/unit` | схемы, обработчик конфликтов, хелперы, конфиг, без базы |
-| `tests/db` | ограничения, каскады и миграции на настоящем PostgreSQL |
-| `tests/integration` | все эндпоинты через `TestClient` с реальной базой |
-| `tests/e2e` | сценарии по HTTP к запущенному uvicorn |
-
-Отдельный слой: `pytest -m unit`, `-m db`, `-m integration`, `-m e2e`.
 
 ## Структура
 
